@@ -76,22 +76,4 @@ Planned documentation includes:
 - Investigation findings and limitations
 - Opportunities to improve detection coverage
 
-## Skills Demonstrated
 
-- SIEM log analysis
-- Windows endpoint telemetry
-- Sysmon event investigation
-- SPL query development
-- Security event triage
-- Technical documentation
-
-## Future Improvements
-
-- Develop and test additional detection rules.
-- Investigate suspicious process execution and other attack behaviors in an isolated environment.
-- Document detection validation, false positives, and investigation findings.
-- Expand log sources and improve monitoring coverage.
-
-## Disclaimer
-
-This project is for educational and defensive cybersecurity purposes. All security testing should be conducted in an authorized, isolated lab environment.
