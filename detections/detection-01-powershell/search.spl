@@ -1,3 +1,4 @@
 
 index=* EventCode=1 Image="*\\powershell.exe"
+| search src_ip=*
 | table _time ComputerName User ParentImage Image CommandLine IntegrityLevel
