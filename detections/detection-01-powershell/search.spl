@@ -1,1 +1,3 @@
 
+index=* EventCode=1 Image="*\\powershell.exe"
+| table _time ComputerName User ParentImage Image CommandLine IntegrityLevel
