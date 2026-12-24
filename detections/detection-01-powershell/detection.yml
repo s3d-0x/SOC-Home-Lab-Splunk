@@ -1,0 +1,70 @@
+id: DET-0001
+name: PowerShell Process Execution
+description: >
+  Surfaces PowerShell process creation events from Sysmon on the Windows
+  endpoint for analyst review. PowerShell use is not inherently malicious;
+  this detection provides visibility and triage context rather than a
+  high-confidence alert.
+status: testing
+severity: informational
+confidence: low
+owner: s3d-0x
+created: "2026-12-24"
+updated: "2026-12-24"
+
+log_source:
+  index: main
+  host: win10
+  sourcetype: WinEventLog
+  source: WinEventLog:Microsoft-Windows-Sysmon/Operational
+  event_ids: [1]
+  required_fields:
+    - ComputerName
+    - User
+    - ParentImage
+    - Image
+    - CommandLine
+    - IntegrityLevel
+  field_extraction: auto
+
+logic:
+  match:
+    Image: '*\\powershell.exe'
+  normalize:
+    User: 'mvjoin(User, "; ")'
+
+schedule:
+  cron: "*/5 * * * *"
+  earliest: "-5m@m"
+  latest: "@m"
+
+mitre_attack:
+  - T1059.001
+
+tags:
+  - powershell
+  - process-creation
+  - sysmon
+  - windows
+
+spl_file: search.spl
+backtest_file: backtest.spl
+
+validation:
+  backtest:
+    status: passed
+    tested_at: "2026-12-24"
+    expected_events: at least 1
+    notes: >
+      Backtest returned PowerShell process-creation events spanning
+      2026-09-10 10:00:30 to 2026-12-18 13:28:25 (20 rows shown on the
+      first results page), including CompatTelRunner.exe and explorer.exe
+      launching powershell.exe. All observed events are benign Windows
+      activity. Also confirmed 0 of 108 Sysmon EventCode=1 events have
+      a src_ip field, proving the previous "| search src_ip=*" filter
+      dropped all events.
+  live:
+    status: skipped
+    notes: >
+      Historical backtest accepted as validation by user choice
+      (2026-12-24); no fresh live simulation performed.
