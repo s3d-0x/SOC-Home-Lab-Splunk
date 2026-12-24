@@ -1,0 +1,6 @@
+
+
+index=main host=win10 sourcetype=WinEventLog source="WinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1 earliest=0 Image="*\\powershell.exe"
+| eval User=mvjoin(User, "; ")
+| sort - _time
+| table _time ComputerName User ParentImage Image CommandLine IntegrityLevel 
