@@ -1,0 +1,79 @@
+id: DET-0003
+name: Suspicious PowerShell Command Line - Encoded or Download Cradle
+description: >
+  Detects PowerShell process creation events whose command line contains
+  obfuscation or download-cradle indicators such as encoded commands
+  (-e / -enc / -EncodedCommand), Invoke-Expression, FromBase64String,
+  Invoke-WebRequest / DownloadString, or execution-evasion flags.
+status: testing
+severity: high
+confidence: medium
+owner: s3d-0x
+created: "2026-12-24"
+updated: "2026-12-24"
+
+log_source:
+  index: main
+  host: win10
+  sourcetype: WinEventLog
+  source: WinEventLog:Microsoft-Windows-Sysmon/Operational
+  event_ids: [1]
+  required_fields:
+    - ComputerName
+    - User
+    - ParentImage
+    - Image
+    - CommandLine
+    - IntegrityLevel
+  field_extraction: auto
+
+logic:
+  image_match:
+    - "%powershell.exe"
+    - "%powershell_ise.exe"
+    - "%pwsh.exe"
+  indicators:
+    - EncodedCommand
+    - InvokeExpression
+    - DownloadCradle
+    - Base64Decode
+    - ExecutionEvasion
+  require_indicator: true
+  normalize:
+    User: 'mvjoin(User, "; ")'
+
+schedule:
+  cron: "*/5 * * * *"
+  earliest: "-5m@m"
+  latest: "@m"
+
+mitre_attack:
+  - T1059.001
+  - T1027
+
+tags:
+  - powershell
+  - encoded-command
+  - download-cradle
+  - sysmon
+  - windows
+
+spl_file: search.spl
+backtest_file: backtest.spl
+
+validation:
+  backtest:
+    status: passed
+    tested_at: "2026-12-24"
+    expected_alerts: 5
+    notes: >
+      Backtest returned 5 events: 3 EncodedCommand (-e / -enc with base64
+      payloads) and 2 DownloadCradle (Invoke-WebRequest to https://example.com),
+      all on 2026-08-18 and 2026-09-09 targeting WIN10\User. The 3 benign
+      PowerShell command-line variants (CompatTelRunner.exe and explorer.exe
+      activity) produced zero alerts.
+  live:
+    status: skipped
+    notes: >
+      Historical known-bad events accepted as validation by user choice
+      (2026-12-24); no fresh live simulation performed.
