@@ -1,0 +1,14 @@
+index=main host=win10 sourcetype=WinEventLog source="WinEventLog:Security" EventCode=4625
+| rex "Logon Type:\s+(?<LogonType>\d+)"
+| rex "Account For Which Logon Failed:\s+Security ID:\s+\S+\s+Account Name:\s+(?<TargetUserName>\S+)"
+| rex "Sub Status:\s+(?<SubStatus>0x[0-9A-Fa-f]+)"
+| rex "Workstation Name:\s+(?<WorkstationName>\S+)"
+| rex "Source Network Address:\s+(?<IpAddress>\S+)"
+| eval TargetUserName=lower(TargetUserName)
+| eval LogonType=tonumber(LogonType)
+| where LogonType IN (3,10) AND IpAddress!="127.0.0.1" AND IpAddress!="::1" AND IpAddress!="-" AND IpAddress!=""
+| stats count AS failed_attempts, values(LogonType) AS logon_types, values(SubStatus) AS sub_statuses, values(WorkstationName) AS workstations, min(_time) AS first_failure, max(_time) AS last_failure BY IpAddress, TargetUserName
+| where failed_attempts >= 5
+| convert ctime(first_failure) ctime(last_failure)
+| sort - failed_attempts
+| table IpAddress, TargetUserName, failed_attempts, logon_types, sub_statuses, workstations, first_failure, last_failure

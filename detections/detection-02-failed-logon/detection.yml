@@ -1,0 +1,66 @@
+id: DET-0002
+name: Windows Brute Force - Multiple Failed Network Logons
+description: >
+  Detects repeated failed Windows logons from the same source IP against the
+  same account within a 5-minute window, restricted to network and RDP logon
+  types and excluding local loopback traffic.
+status: testing
+severity: medium
+confidence: medium
+owner: s3d-0x
+created: "2026-12-24"
+updated: "2026-12-24"
+
+log_source:
+  index: main
+  host: win10
+  sourcetype: WinEventLog
+  source: WinEventLog:Security
+  event_ids: [4625]
+  required_fields:
+    - LogonType
+    - TargetUserName
+    - SubStatus
+    - WorkstationName
+    - IpAddress
+  field_extraction: inline_rex
+
+logic:
+  threshold: 5
+  window_minutes: 5
+  group_by: [IpAddress, TargetUserName]
+  included_logon_types: [3, 10]
+  excluded_source_ips: ["127.0.0.1", "::1", "-", ""]
+
+schedule:
+  cron: "*/5 * * * *"
+  earliest: "-5m@m"
+  latest: "@m"
+
+mitre_attack:
+  - T1110.001
+
+tags:
+  - brute-force
+  - failed-logon
+  - windows
+  - credential-access
+
+spl_file: search.spl
+backtest_file: backtest.spl
+
+validation:
+  backtest:
+    status: passed
+    tested_at: "2026-12-24"
+    expected_alerts: 1
+    notes: >
+      Backtest matched 9 failed logons from 192.168.207.128 targeting user
+      at 2026-09-17 23:07:58 (LogonType 3), and excluded local interactive
+      failures from 127.0.0.1.
+  live:
+    status: skipped
+    notes: >
+      Skipped by user choice (2026-12-24): the historical backtest against
+      existing events is accepted as validation; no fresh simulated
+      brute-force run was performed.
