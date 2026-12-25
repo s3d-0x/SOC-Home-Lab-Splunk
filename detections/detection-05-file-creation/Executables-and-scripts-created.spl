@@ -1,0 +1,5 @@
+index=* EventCode=11
+| where match(lower(TargetFilename),
+  "(\\.(exe|dll|sys|ps1|bat|cmd|vbs|js|hta|scr|msi)$)")
+| table _time ComputerName User Image TargetFilename
+| sort - _time

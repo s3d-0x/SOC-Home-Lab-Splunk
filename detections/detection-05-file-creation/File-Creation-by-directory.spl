@@ -1,0 +1,4 @@
+index=* EventCode=11
+| stats count AS file_creations BY Image
+| sort - file_creations
+| head 10

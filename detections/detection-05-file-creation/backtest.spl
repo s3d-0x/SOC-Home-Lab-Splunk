@@ -1,0 +1,17 @@
+
+index=* source="WinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=11 earliest=-7d latest=now
+| eval file_path=lower(TargetFilename)
+| eval file_extension=lower(replace(TargetFilename,"^.*\.",""))
+| eval suspicious_location=if(
+    match(file_path,"\\\\(temp|downloads)\\\\") OR match(file_path,"\\\\appdata\\\\local\\\\temp\\\\"),
+    "Yes",
+    "No"
+)
+| eval interesting_extension=if(
+    file_extension IN ("exe","dll","sys","ps1","bat","cmd","vbs","js","hta","scr","msi"),
+    "Yes",
+    "No"
+)
+| where interesting_extension="Yes" OR suspicious_location="Yes"
+| table _time host Image TargetFilename file_extension suspicious_location interesting_extension
+| sort - _time
