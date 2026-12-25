@@ -1,0 +1,10 @@
+index=main host=win10 sourcetype=WinEventLog source="WinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=3
+| where Initiated="true"
+| where like(lower(Image), "%powershell.exe") OR like(lower(Image), "%powershell_ise.exe") OR like(lower(Image), "%pwsh.exe") OR like(lower(Image), "%cmd.exe") OR like(lower(Image), "%mshta.exe") OR like(lower(Image), "%wscript.exe") OR like(lower(Image), "%cscript.exe") OR like(lower(Image), "%rundll32.exe") OR like(lower(Image), "%regsvr32.exe") OR like(lower(Image), "%certutil.exe") OR like(lower(Image), "%bitsadmin.exe")
+| eval User=mvjoin(User, "; ")
+| eval dest_scope=case(
+    isnull(DestinationIp) OR DestinationIp="-" OR DestinationIp="", "unknown",
+    cidrmatch("10.0.0.0/8", DestinationIp) OR cidrmatch("172.16.0.0/12", DestinationIp) OR cidrmatch("192.168.0.0/16", DestinationIp) OR cidrmatch("127.0.0.0/8", DestinationIp) OR cidrmatch("169.254.0.0/16", DestinationIp) OR cidrmatch("0.0.0.0/8", DestinationIp) OR cidrmatch("224.0.0.0/4", DestinationIp), "private",
+    true(), "public")
+| where dest_scope="public"
+| table _time ComputerName User Image Protocol SourceIp SourcePort DestinationIp DestinationPort dest_scope

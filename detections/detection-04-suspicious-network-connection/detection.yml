@@ -1,0 +1,93 @@
+id: DET-0004
+name: Suspicious Windows Network Connection - Scripting Process
+description: >
+  Detects outbound network connections from dual-use scripting and LOLBin
+  processes (PowerShell, cmd, mshta, wscript, cscript, rundll32, regsvr32,
+  certutil, bitsadmin) to public IP addresses using Sysmon Event ID 3.
+status: testing
+severity: medium
+confidence: medium
+owner: s3d-0x
+created: "2026-12-25"
+updated: "2026-12-25"
+
+log_source:
+  index: main
+  host: win10
+  sourcetype: WinEventLog
+  source: WinEventLog:Microsoft-Windows-Sysmon/Operational
+  event_ids: [3]
+  required_fields:
+    - ComputerName
+    - Image
+    - User
+    - Protocol
+    - Initiated
+    - SourceIp
+    - SourcePort
+    - DestinationIp
+    - DestinationPort
+  field_extraction: auto
+
+logic:
+  initiated: "true"
+  suspicious_images:
+    - "%powershell.exe"
+    - "%powershell_ise.exe"
+    - "%pwsh.exe"
+    - "%cmd.exe"
+    - "%mshta.exe"
+    - "%wscript.exe"
+    - "%cscript.exe"
+    - "%rundll32.exe"
+    - "%regsvr32.exe"
+    - "%certutil.exe"
+    - "%bitsadmin.exe"
+  destination_scope: public
+  excluded_cidrs:
+    - "10.0.0.0/8"
+    - "172.16.0.0/12"
+    - "192.168.0.0/16"
+    - "127.0.0.0/8"
+    - "169.254.0.0/16"
+    - "0.0.0.0/8"
+    - "224.0.0.0/4"
+  normalize:
+    User: 'mvjoin(User, "; ")'
+
+schedule:
+  cron: "*/5 * * * *"
+  earliest: "-5m@m"
+  latest: "@m"
+
+mitre_attack:
+  - T1071
+  - T1105
+  - T1041
+
+tags:
+  - network-connection
+  - c2
+  - lolbin
+  - powershell
+  - sysmon
+  - windows
+
+spl_file: search.spl
+backtest_file: backtest.spl
+
+validation:
+  backtest:
+    status: passed
+    tested_at: "2026-12-25"
+    expected_alerts: 5
+    notes: >
+      Backtest returned 5 events: 4 outbound connections from powershell.exe
+      (2026-08-18 and 2026-09-09) and 1 from cmd.exe (2026-09-09 18:46:32),
+      all to public destination IPs on ports 80/443. Normal baseline
+      processes (svchost, Defender, Brave, OneDrive) were excluded.
+  live:
+    status: skipped
+    notes: >
+      Historical events accepted as validation by user choice (2026-12-25);
+      no fresh live simulation performed.
