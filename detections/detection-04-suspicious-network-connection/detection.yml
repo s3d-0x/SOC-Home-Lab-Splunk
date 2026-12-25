@@ -1,4 +1,4 @@
-id: DET-0005
+id: DET-0004
 name: Suspicious Windows Network Connection - Scripting Process
 description: >
   Detects outbound network connections from dual-use scripting and LOLBin

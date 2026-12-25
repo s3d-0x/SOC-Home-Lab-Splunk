@@ -45,14 +45,24 @@ The attacker VM and any additional infrastructure are documented as implemented 
 
 **Objective:** Identify PowerShell process creation events in collected endpoint telemetry.
 
-**Data source:** Sysmon Event ID 1 (Process Create).
+**Data source:** Sysmon Event ID 1 (Process Create), scoped to `index=main host=win10 sourcetype=WinEventLog source="WinEventLog:Microsoft-Windows-Sysmon/Operational"`.
+
+**Package:** See [`detections/detection-01-powershell/`](detections/detection-01-powershell/)
+
+- `detection.yml` — metadata and validation status
+- `search.spl` — production detection query
+- `backtest.spl` — historical backtest query
+- `detection-01-powershell.md` — documentation and validation evidence
 
 **SPL query:**
 
 ```spl
-index=* EventCode=1 Image="*\\powershell.exe"
+index=main host=win10 sourcetype=WinEventLog source="WinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1 Image="*\\powershell.exe"
+| eval User=mvjoin(User, "; ")
 | table _time ComputerName User ParentImage Image CommandLine IntegrityLevel
 ```
+
+**Validation (backtest, 2026-12-24):** Passed — returned PowerShell process-creation events from `2026-09-10` to `2026-12-18`. All observed matches were benign (`CompatTelRunner.exe` and `explorer.exe` launching `powershell.exe`). The previous `| search src_ip=*` filter was removed after confirming 0 of 108 Sysmon Event ID 1 events contain `src_ip`.
 
 **Investigation focus:**
 
@@ -92,6 +102,64 @@ index=* EventCode=1 Image="*\\powershell.exe"
 - Was there a successful logon (`4624`) from the same source/account after the failures?
 - Were other accounts targeted from the same source (password spraying)?
 - Is the account a service account or one expected to fail logons normally?
+
+### Detection 03 — Suspicious PowerShell Command Line
+
+**Objective:** Detect PowerShell process creation events with obfuscation or download-cradle indicators (encoded commands, `Invoke-WebRequest`, `IEX`, etc.).
+
+**Data source:** Sysmon Event ID 1 (Process Create), `WinEventLog:Microsoft-Windows-Sysmon/Operational` on `win10`.
+
+**Package:** See [`detections/detection-03-suspicious-powershell/`](detections/detection-03-suspicious-powershell/)
+
+- `detection.yml` — metadata, indicator list, schedule, validation
+- `search.spl` — production detection query
+- `backtest.spl` — historical backtest query
+- `detection-03-suspicious-powershell.md` — documentation, decoded payloads, investigation steps
+
+**Detection summary:**
+
+- Matches `powershell.exe`, `powershell_ise.exe`, and `pwsh.exe` process creations.
+- Tests `CommandLine` for 5 indicator families and labels each alert with the matched `indicators`.
+- Avoids false positives on `-ExecutionPolicy Restricted` by requiring whitespace plus base64 after `-e`/`-enc`/`-EncodedCommand`.
+
+**Validation (backtest, 2026-12-24):** Passed — 5 events matched (3 `EncodedCommand`, 2 `DownloadCradle`) from controlled tests on 2026-08-18 and 2026-09-09; 3 benign PowerShell command-line variants produced zero alerts.
+
+**Investigation focus:**
+
+- Which indicator fired, and what does the decoded base64 payload do?
+- What parent process launched PowerShell (nested PowerShell is notable)?
+- What user and integrity level ran the command?
+- Were network connections, DNS queries, or file writes observed around the same time?
+- Is this an authorized administrative script or a controlled lab test?
+
+### Detection 04 — Suspicious Windows Network Connection
+
+**Objective:** Detect outbound network connections from dual-use scripting/LOLBin processes on `win10` to public IP addresses.
+
+**Data source:** Sysmon Event ID 3 (Network Connection), `WinEventLog:Microsoft-Windows-Sysmon/Operational`.
+
+**Package:** See [`detections/detection-04-suspicious-network-connection/`](detections/detection-04-suspicious-network-connection/)
+
+- `detection.yml` — metadata, suspicious process list, CIDR exclusions, validation
+- `search.spl` — production detection query
+- `backtest.spl` — historical backtest query
+- `detection-04-suspicious-network-connection.md` — documentation and validation evidence
+
+**Detection summary:**
+
+- Considers only outbound (`Initiated="true"`) connections from PowerShell, cmd, mshta, wscript, cscript, rundll32, regsvr32, certutil, and bitsadmin.
+- Classifies `DestinationIp` as public/private using `cidrmatch()` and alerts only on public destinations.
+- Normalizes multi-value `User` with `mvjoin`.
+
+**Validation (backtest, 2026-12-25):** Passed — 5 events matched (4 `powershell.exe`, 1 `cmd.exe`) from controlled tests on 2026-08-18 and 2026-09-09; normal baseline traffic from `svchost.exe`, Defender, Brave, and OneDrive was excluded.
+
+**Investigation focus:**
+
+- Which process and user made the connection?
+- What was the destination IP/port, and does DNS resolve it to a known domain?
+- What was the parent process and command line (Sysmon Event ID 1)?
+- Was any file downloaded (Sysmon Event ID 11)?
+- Is this authorized administrative activity or a controlled test?
 
 ## Investigation Evidence
 
